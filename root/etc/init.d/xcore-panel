@@ -1,0 +1,268 @@
+#!/bin/sh /etc/rc.common
+
+USE_PROCD=1
+START=95
+STOP=10
+EXTRA_COMMANDS="memcheck ks_on unroute"
+EXTRA_HELP="	memcheck	Restart xray when it uses more than mem_limit MB
+	ks_on	Load the killswitch when enabled
+	unroute	Remove the tproxy table and routing"
+
+DIR=/var/etc/xcore-panel
+BIN=/usr/share/xcore-panel/bin/xray
+ASSET=/usr/share/xcore-panel/geo
+UC="ucode -L /usr/share/xcore-panel/lib"
+
+log() { logger -t xcore-panel "$*"; }
+
+# one-line problems.json in $1 with message $2
+problem_line() { printf '[{"level":"error","rule":"general","msg":"%s"}]\n' "$(echo "$2" | cut -c1-200 | tr -d '\\"')" > "$1"; }
+
+is_enabled() {
+	local e
+	config_load xcore-panel
+	config_get e main enabled 0
+	[ "$e" = 1 ]
+}
+
+# pid of the procd xray instance, empty when it is not running
+xray_pid() {
+	ubus call service list '{"name":"xcore-panel"}' 2>/dev/null | jsonfilter -e '@["xcore-panel"].instances.xray.pid'
+}
+
+# ip rule add|del for the tproxy mark
+policy() { ip rule "$1" fwmark "$2" lookup "$3" priority 100; }
+
+# Removes the nft table and the policy rule and route recorded at start; only our own route.
+unroute() {
+	local mark table
+	nft delete table inet xcore_panel 2>/dev/null
+	read -r mark table < /var/run/xcore-panel.route 2>/dev/null || return 0
+	policy del "$mark" "$table" 2>/dev/null
+	ip route del local 0.0.0.0/0 dev lo table "$table" 2>/dev/null
+	rm -f /var/run/xcore-panel.route
+}
+
+# Five cron fields of digits, '*', '/', ',' and '-' only: the value lands in root's crontab.
+cron_ok() {
+	case "$1" in *[!0-9*/,\ -]*) return 1 ;; esac
+	[ "$(echo "$1" | wc -w)" -eq 5 ]
+}
+
+# Rewrites the cron lines tagged '# xcore-panel' from UCI; reloads cron only on change.
+xcore_panel_cron() {
+	local f="${XCORE_PANEL_CRONTAB:-/etc/crontabs/root}" new="${XCORE_PANEL_CRONTAB:-/etc/crontabs/root}.new"
+	local enabled geo sub xray auto restart guard u="$UC /usr/share/xcore-panel/update.uc" t=' # xcore-panel'
+	config_load xcore-panel
+	config_get enabled main enabled 0
+	config_get geo main geo_cron
+	config_get sub main sub_cron
+	config_get xray main xray_cron
+	config_get auto main xray_auto 0
+	config_get restart main restart_cron
+	config_get guard main mem_guard 1
+	[ "$auto" = 1 ] || xray= # the schedule only applies to auto-update
+	local a v
+	for v in geo sub restart; do # each schedule needs its *_auto switch
+		config_get a main ${v}_auto $([ $v = restart ] && echo 0 || echo 1)
+		[ "$a" = 1 ] || eval "$v="
+	done
+	for v in geo sub xray restart; do
+		eval "[ -z \"\$$v\" ] || cron_ok \"\$$v\" || { log \"bad $v schedule, skipped\"; $v=; }"
+	done
+	{
+		grep -v " # xcore-panel\$" "$f" 2>/dev/null
+		if [ "$enabled" = 1 ]; then
+			[ -z "$geo" ] || echo "$geo $u geo$t"
+			[ -z "$sub" ] || echo "$sub $u sub$t"
+			[ -z "$xray" ] || echo "$xray $u xray auto$t"
+			[ "$guard" != 1 ] || echo "* * * * * /etc/init.d/xcore-panel memcheck$t"
+			[ -z "$restart" ] || echo "$restart /etc/init.d/xcore-panel restart$t"
+		fi
+		:
+	} > "$new"
+	if cmp -s "$new" "$f"; then rm -f "$new"
+	else
+		mv "$new" "$f"
+		/etc/init.d/cron reload >/dev/null 2>&1
+	fi
+}
+
+# mem_limit in MB, clamped to 100-512 (non-numeric: 300).
+mem_limit() {
+	local limit
+	config_get limit main mem_limit 300
+	case "$limit" in ''|*[!0-9]*) limit=300 ;; esac
+	[ "$limit" -ge 100 ] || limit=100
+	[ "$limit" -le 512 ] || limit=512
+	echo "$limit"
+}
+
+# Restarts xray when its resident memory is over mem_limit (leak guard, run by cron).
+memcheck() {
+	local limit pid kb
+	config_load xcore-panel
+	limit=$(mem_limit)
+	pid=$(xray_pid)
+	[ -n "$pid" ] || return 0
+	kb=$(sed -n 's/^VmRSS:[[:space:]]*\([0-9]*\).*/\1/p' "/proc/$pid/status" 2>/dev/null)
+	[ -n "$kb" ] && [ "$kb" -gt $((limit * 1024)) ] || return 0
+	# a guard that restarts every minute is worse than the leak
+	[ -z "$(find /var/run/xcore-panel.memcheck -mmin -10 2>/dev/null)" ] || return 0
+	touch /var/run/xcore-panel.memcheck
+	log "xray-core used $((kb / 1024)) MB, over the $limit MB limit, restarting"
+	restart
+}
+
+# passwall2 owns tproxy and port 53 too.
+passwall2_running() {
+	# passwall2's init is not procd, so `running` does not work; its stop leaves an empty table, so look for its rules
+	nft list table inet passwall2 2>/dev/null | grep -q PSW2_ && return 0
+	local p
+	for p in $(pidof xray); do
+		grep -qs /tmp/etc/passwall2 "/proc/$p/cmdline" && return 0
+	done
+	return 1
+}
+
+# Killswitch: table inet xcore_panel_ks drops LAN -> WAN while the service is enabled but xray is down.
+ks_off() { nft delete table inet xcore_panel_ks 2>/dev/null; }
+ks_on() {
+	local ks lan
+	is_enabled || return 0
+	config_get ks main killswitch 1
+	config_get lan main lan_ifname br-lan
+	[ "$ks" = 1 ] || return 0
+	passwall2_running && return 0
+	sed "s/@LAN@/$lan/g" /usr/share/xcore-panel/killswitch.nft | nft -f -
+}
+
+start_service() {
+	local rc
+	xcore_panel_cron
+	is_enabled || { ks_off; return 0; }
+	start_checked
+	rc=$?
+	[ $rc = 0 ] && return 0
+	# 2: passwall2 owns the traffic, no killswitch
+	# no tproxy table without a core
+	if [ $rc = 2 ]; then ks_off; else unroute; ks_on; fi
+	return 1
+}
+
+start_checked() {
+	local mark table rc=0
+	config_load xcore-panel
+	if passwall2_running; then
+		log "passwall2 is running, not starting"
+		return 2
+	fi
+	config_get mark main tproxy_mark 0x00000100
+	config_get table main route_table 100
+
+	mkdir -p $DIR
+	rm -f $DIR/problems.json
+	$UC /usr/share/xcore-panel/gen.uc > $DIR/gen.out 2> $DIR/gen.err || rc=1
+	if [ $rc != 0 ]; then
+		# gen.uc writes problems.json itself; without it the generator crashed
+		[ -s $DIR/problems.json ] || problem_line $DIR/problems.json "$(tail -n 1 $DIR/gen.err)"
+		log "config check failed: $(tail -n 1 $DIR/gen.err | cut -c1-200) (see problems.json)"
+		return 1
+	fi
+	if ! XRAY_LOCATION_ASSET=$ASSET $BIN run -test -c $DIR/config.json > $DIR/test.out 2>&1; then
+		log "xray test failed: $(tail -n 1 $DIR/test.out | cut -c1-200)"
+		problem_line $DIR/problems.json "xray test failed: $(tail -n 1 $DIR/test.out)"
+		return 1
+	fi
+	nft -f $DIR/xcore-panel.nft || { log "nft load failed"; return 1; }
+	policy del "$mark" "$table" 2>/dev/null
+	# stop removes what was installed, even if the settings change meanwhile
+	echo "$mark $table" > /var/run/xcore-panel.route
+	if ! policy add "$mark" "$table" || ! ip route replace local 0.0.0.0/0 dev lo table "$table"; then
+		log "policy routing failed (mark $mark, table $table)"
+		unroute
+		return 1
+	fi
+
+	procd_open_instance xray
+	# the wrapper waits for WAN at boot, then execs $BIN
+	procd_set_param command /usr/libexec/xcore-panel/xray run -c $DIR/config.json
+	local guard gomem=
+	config_get guard main mem_guard 1
+	# GC works harder near 75% of the guard limit, so the restart stays a last resort
+	[ "$guard" = 1 ] && gomem="GOMEMLIMIT=$(( $(mem_limit) * 3 / 4 ))MiB"
+	procd_set_param env XRAY_LOCATION_ASSET=$ASSET $gomem
+	echo "$mark $table $gomem" > $DIR/stamp
+	# retry 0 = no limit: a core that keeps dying must not leave the tproxy table without a core
+	procd_set_param respawn 3600 5 0
+	# a changed config or binary (package upgrade) restarts the instance
+	procd_set_param file $DIR/config.json $BIN
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+}
+
+# Waits for xray, then lifts the killswitch; it stays when xray does not come up.
+# At boot the pid is the WAN wait wrapper first: lifting then is fine, nothing leaks without WAN, and once
+# a route appears the wrapper execs xray within 1 s, with the same direct-only exposure as a crash (below).
+# Waiting here for the real xray would block init up to 30 s or leave the killswitch on for good.
+# A later crash needs no killswitch: the xcore_panel table stays loaded, so LAN DNS and proxied
+# flows go to the dead core and fail; only traffic that is direct anyway keeps flowing.
+service_started() {
+	local i=0
+	is_enabled || return 0
+	while [ $i -lt 10 ]; do
+		[ -n "$(xray_pid)" ] && { ks_off; return 0; }
+		sleep 1; i=$((i+1))
+	done
+	log "xray did not start within 10 s, killswitch stays on"
+}
+
+service_stopped() {
+	# passwall2 owns the traffic while it runs: no killswitch then
+	if is_enabled && ! passwall2_running; then ks_on; else ks_off; fi
+	unroute
+	is_enabled || xcore_panel_cron # a restart keeps the block
+}
+
+# Restarts only when the running core would get something new; schedules do not need it.
+reload_service() {
+	local rc=1
+	if is_enabled && [ -n "$(xray_pid)" ]; then
+		unchanged
+		rc=$?
+	fi
+	case $rc in
+	0) xcore_panel_cron; return 0 ;;
+	# a bad new config must not take down the running core
+	2) log "new config rejected, keeping the running core (see problems.json)"; xcore_panel_cron; return 1 ;;
+	esac
+	restart
+}
+
+# Builds the config into $DIR/next and compares it with what runs now.
+# Returns 0 same, 1 different, 2 the new config is bad (problems.json then shows why).
+unchanged() {
+	local mark table guard gomem= n=$DIR/next
+	rm -rf $n
+	if ! $UC /usr/share/xcore-panel/gen.uc -o $n > /dev/null 2> $DIR/next.err; then
+		mkdir -p $n
+		[ -s $n/problems.json ] || problem_line $n/problems.json "$(tail -n 1 $DIR/next.err)"
+		cp $n/problems.json $DIR/problems.json
+		return 2
+	fi
+	config_load xcore-panel
+	config_get mark main tproxy_mark 0x00000100
+	config_get table main route_table 100
+	config_get guard main mem_guard 1
+	[ "$guard" = 1 ] && gomem="GOMEMLIMIT=$(( $(mem_limit) * 3 / 4 ))MiB"
+	if cmp -s $n/config.json $DIR/config.json && cmp -s $n/xcore-panel.nft $DIR/xcore-panel.nft &&
+		[ "$mark $table $gomem" = "$(cat $DIR/stamp 2>/dev/null)" ]; then return 0; fi
+	if ! XRAY_LOCATION_ASSET=$ASSET $BIN run -test -c $n/config.json > $DIR/test.out 2>&1; then
+		problem_line $DIR/problems.json "xray test failed: $(tail -n 1 $DIR/test.out)"
+		return 2
+	fi
+	return 1
+}
+
+service_triggers() { procd_add_reload_trigger xcore-panel; }

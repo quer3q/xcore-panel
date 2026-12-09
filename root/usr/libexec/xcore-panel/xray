@@ -1,0 +1,6 @@
+#!/bin/sh
+# procd starts xray through this file, so syslog lines keep the xray tag (procd uses argv0).
+# At boot WAN comes up after S95: wait up to 30 s for a default route so the first dials do not fail.
+i=0
+while [ $i -lt 30 ] && [ -z "$(ip -4 route show default)" ]; do sleep 1; i=$((i+1)); done
+exec /usr/share/xcore-panel/bin/xray "$@"

@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The test image is arm64; the runner is x86_64.
+      - uses: docker/setup-qemu-action@v3
+      - run: make test
+      - run: make apk
+      - run: make apk ARCH=x86_64
+      # Install the built apk on a stock rootfs. No signed feed here, so --allow-untrusted.
+      - name: Install smoke test
+        run: |
+          docker run --rm -v "$PWD/dist:/dist:ro" openwrt/rootfs:aarch64_generic-v25.12.5 sh -euc '
+            mkdir -p /var/lock
+            apk update
+            apk add --allow-untrusted /dist/*aarch64_generic.apk
+            apk info -e xcore-panel
+            ! apk info -e xray-core
+            # the bundled upstream XTLS build, not the older one in the OpenWrt feed
+            v=$(ls /dist/*aarch64_generic.apk | sed "s/.*xcore-panel-\(.*\)-r[0-9]*-aarch64_generic.apk/\1/")
+            /usr/share/xcore-panel/bin/xray version | grep "^Xray $v "
+          '

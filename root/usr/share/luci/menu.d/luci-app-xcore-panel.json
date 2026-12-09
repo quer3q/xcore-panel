@@ -1,0 +1,94 @@
+{
+	"admin/services/xcore-panel": {
+		"title": "Xcore-panel",
+		"action": {
+			"type": "firstchild"
+		},
+		"depends": {
+			"acl": [
+				"luci-app-xcore-panel"
+			],
+			"uci": {
+				"xcore-panel": true
+			}
+		}
+	},
+	"admin/services/xcore-panel/routing": {
+		"title": "Routing",
+		"order": 1,
+		"action": {
+			"type": "view",
+			"path": "xcore-panel/routing"
+		}
+	},
+	"admin/services/xcore-panel/subscriptions": {
+		"title": "Subscriptions",
+		"order": 2,
+		"action": {
+			"type": "view",
+			"path": "xcore-panel/subscriptions"
+		}
+	},
+	"admin/services/xcore-panel/nodes": {
+		"title": "Nodes",
+		"order": 3,
+		"action": {
+			"type": "view",
+			"path": "xcore-panel/nodes"
+		}
+	},
+	"admin/services/xcore-panel/balancers": {
+		"title": "Balancers",
+		"order": 4,
+		"action": {
+			"type": "view",
+			"path": "xcore-panel/balancers"
+		}
+	},
+	"admin/services/xcore-panel/updates": {
+		"title": "Updates",
+		"order": 5,
+		"action": {
+			"type": "view",
+			"path": "xcore-panel/updates"
+		}
+	},
+	"admin/services/xcore-panel/lookup": {
+		"title": "Lookup",
+		"order": 6,
+		"action": {
+			"type": "view",
+			"path": "xcore-panel/lookup"
+		}
+	},
+	"admin/services/xcore-panel/zapret": {
+		"title": "zapret2",
+		"order": 10,
+		"action": {
+			"type": "view",
+			"path": "xcore-panel/zapret"
+		}
+	},
+	"admin/services/xcore-panel/settings": {
+		"title": "Settings",
+		"order": 8,
+		"action": {
+			"type": "view",
+			"path": "xcore-panel/settings"
+		}
+	},
+	"admin/services/xcore-panel/log": {
+		"title": "Log",
+		"order": 9,
+		"action": {
+			"type": "view",
+			"path": "xcore-panel/log"
+		}
+	},
+	"admin/services/xcore-panel/rule/*": {
+		"action": {
+			"type": "view",
+			"path": "xcore-panel/rule"
+		}
+	}
+}

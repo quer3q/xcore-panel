@@ -1,0 +1,41 @@
+config general 'main'
+	option default_target 'node:n1'
+
+config node 'n1'
+	option name 'Node 1'
+	option link 'trojan://secret@example.com:443'
+
+config balancer 'b1'
+	option name 'Fast'
+	list node 'n1'
+
+config rule 'r1'
+	option name 'Torrent'
+	option target 'direct'
+	list match 'protocol:bittorrent'
+
+config rule 'r2'
+	option name 'Off'
+	option enabled '0'
+	option target 'block'
+	list match 'domain:example.com'
+
+config rule 'r3'
+	option name 'Example'
+	option target 'node:n1'
+	list match '# comment'
+	list match 'full:www.example.org'
+	list match 'geosite:example@cn'
+
+config rule 'r4'
+	option name 'Mixed'
+	option target 'balancer:b1'
+	list match 'tracker'
+	list match '192.0.2.0/24'
+	list match 'geoip:test'
+
+config rule 'r5'
+	option name 'UDP only'
+	option target 'block'
+	option network 'udp'
+	list match 'domain:example.com'

@@ -1,0 +1,17 @@
+{
+	"luci-app-xcore-panel": {
+		"description": "Grant access to xcore-panel",
+		"read": {
+			"uci": [ "xcore-panel" ],
+			"ubus": {
+				"xcore-panel": [ "status", "log", "check", "zapret", "lookup", "link" ]
+			}
+		},
+		"write": {
+			"uci": [ "xcore-panel" ],
+			"ubus": {
+				"xcore-panel": [ "service", "update" ]
+			}
+		}
+	}
+}

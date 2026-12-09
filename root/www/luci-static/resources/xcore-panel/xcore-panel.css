@@ -1,0 +1,244 @@
+/* Hallmark · audited: 2026-12-08 · genre: modern-minimal · scope: app screen · look: kraken-mount cobalt tokens */
+/* xcore-panel: one scheme (cobalt), dark or light from LuCI's data-darkmode or the browser. Colours appear only in these two blocks. */
+[data-theme="dark"] { --bg: #0a0f1a; --surface: #111827; --surface-2: #1a2232; --line: #2c3647; --ink: #e8edf5; --ink-2: #c3cbd8; --muted: #95a0b2; --accent: #6ea8ff; --accent-ink: #050b16; --accent-soft: #0f2a52; --focus: #8dbcff; --danger: #ed756e; --danger-bg: #3f1917; --warn: #f0ba59; --warn-bg: #362607; --ok: #76cf8a; --ok-bg: #122d19; --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.45); color-scheme: dark; }
+[data-theme="light"] { --bg: #eef3fb; --surface: #fafcff; --surface-2: #e4ebf6; --line: #c9d4e5; --ink: #0e1626; --ink-2: #2e3a4f; --muted: #4f5b70; --accent: #1c56c4; --accent-ink: #f6f9ff; --accent-soft: #d4e2fb; --focus: #1f5fd8; --danger: #ac3031; --danger-bg: #ffe4e1; --warn: #8a5600; --warn-bg: #f8eace; --ok: #246e3a; --ok-bg: #dcf2df; --shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.12); color-scheme: light; }
+
+.xcore-panel {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --radius-sm: 6px; --radius: 10px; --radius-lg: 16px;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --dur: 180ms;
+  --control: var(--surface); --control-hover: var(--surface-2);
+  display: flow-root; box-sizing: border-box; margin: var(--space-4) 0; padding: var(--space-5) var(--space-5) 0; border-radius: var(--radius-lg);
+  background: var(--bg); color: var(--ink); font: 400 15px/1.45 var(--font-sans); text-align: left;
+  -webkit-font-smoothing: antialiased; caret-color: var(--accent);
+}
+.xcore-panel *, .xcore-panel *::before, .xcore-panel *::after { box-sizing: border-box; }
+.xcore-panel :focus { outline: none; }
+.xcore-panel :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.xcore-panel [hidden] { display: none !important; }
+.xcore-panel a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 0.16em; }
+.xcore-panel a:hover { color: var(--accent); }
+.xcore-panel h2, .xcore-panel h3, .xcore-panel p, .xcore-panel dl, .xcore-panel dd, .xcore-panel ul { margin: 0; padding: 0; border: 0; }
+.xcore-panel h2, .xcore-panel h3 { text-wrap: balance; }
+.xcore-panel h2 { font: 600 1.5em/1.2 var(--font-sans); color: var(--ink); max-width: none; }
+.xcore-panel h3 { font: 600 1.15em/1.3 var(--font-sans); color: var(--ink); }
+.xcore-panel .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.xcore-panel .mono, .xcore-panel code { font-family: var(--font-mono); font-size: 0.93em; font-variant-numeric: tabular-nums slashed-zero; }
+.xcore-panel .muted, .xcore-panel .hint { color: var(--muted); }
+.xcore-panel .bad { color: var(--danger); }
+.xcore-panel .ok { color: var(--ok); }
+.xcore-panel .warn { color: var(--warn); }
+
+/* buttons: filled, no border; inside a group the fill steps up to surface-2 */
+.xcore-panel .group { --control: var(--surface-2); --control-hover: var(--line); }
+.xcore-panel button, .xcore-panel a.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  height: 36px; min-height: 0; margin: 0; padding: 0 var(--space-4); border-radius: var(--radius);
+  border: 1px solid transparent; background: var(--control); color: var(--ink); box-shadow: none; text-shadow: none;
+  font: 500 1em/1 var(--font-sans); white-space: nowrap; cursor: pointer; text-decoration: none;
+  transition: background-color var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out);
+}
+.xcore-panel button:hover, .xcore-panel a.button:hover { background: var(--control-hover); color: var(--ink); }
+.xcore-panel button:active { transform: translateY(1px); }
+.xcore-panel button.small { height: 30px; padding: 0 var(--space-3); }
+.xcore-panel button.primary { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.xcore-panel button.danger { background: var(--danger-bg); color: var(--danger); }
+.xcore-panel button.primary:hover, .xcore-panel button.danger:hover { opacity: 0.85; }
+.xcore-panel button.ghost { background: transparent; color: var(--muted); border-color: var(--line); }
+.xcore-panel button.ghost:hover { background: var(--control-hover); color: var(--ink); }
+.xcore-panel button:disabled { background: var(--surface-2); color: var(--muted); border-color: transparent; cursor: not-allowed; transform: none; }
+.xcore-panel button.ghost:disabled { background: transparent; color: var(--line); border-color: var(--line); }
+.xcore-panel button[aria-busy="true"] { cursor: progress; }
+
+/* groups and rows: separators are inset by the group padding */
+.xcore-panel .group { margin: 0 0 var(--space-5); padding: 0 var(--space-5); border-radius: var(--radius-lg); background: var(--surface); }
+.xcore-panel .group > h3 { margin: 0 calc(-1 * var(--space-5)) var(--space-1); padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--line); border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--surface-2); color: var(--accent); text-align: center; font-size: 1em; font-weight: 600; letter-spacing: 0.02em; }
+.xcore-panel .group > .ghint { padding: var(--space-2) 0; color: var(--muted); }
+.xcore-panel .row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); padding: var(--space-3) 0; min-height: 56px; }
+.xcore-panel .row + .row, .xcore-panel .rows > .row { border-top: 1px solid var(--line); }
+.xcore-panel .row.col { display: block; }
+.xcore-panel .row .lbl { font-size: 1em; font-weight: 500; }
+.xcore-panel .row .lbl label, .xcore-panel label.lbl { font: inherit; margin: 0; padding: 0; }
+.xcore-panel .row:has(select[multiple], textarea) { align-items: flex-start; }
+.xcore-panel .row .hint { display: block; margin-top: 2px; font-size: 0.93em; }
+.xcore-panel .row .hint.warn { color: var(--warn); }
+.xcore-panel .row .grow { flex: 1 1 auto; min-width: 0; }
+.xcore-panel select, .xcore-panel input[type="text"], .xcore-panel input[type="number"], .xcore-panel textarea {
+  display: block; margin: 0; height: auto; min-height: 36px; max-width: 100%; padding: var(--space-2) var(--space-3);
+  background: var(--control); color: var(--ink); border: 1px solid transparent; border-radius: var(--radius-sm);
+  box-shadow: none; font: 400 1em/1.4 var(--font-sans);
+}
+.xcore-panel input[type="text"]:focus-visible, .xcore-panel textarea:focus-visible, .xcore-panel select:focus-visible { outline-offset: -1px; }
+.xcore-panel select option { background: var(--surface); color: var(--ink); }
+.xcore-panel select { min-width: 12em; max-width: 30em; }
+.xcore-panel textarea { width: 100%; min-height: 220px; margin-top: var(--space-3); font-family: var(--font-mono); resize: vertical; }
+.xcore-panel [aria-invalid="true"] { border-color: var(--danger); }
+.xcore-panel input:disabled, .xcore-panel select:disabled { background: transparent; border: 1px dashed var(--line); color: var(--muted); cursor: not-allowed; }
+.xcore-panel input[type="text"] { text-overflow: ellipsis; }
+.xcore-panel select[multiple] option:checked { background: var(--accent-soft); color: var(--accent); }
+.xcore-panel select[multiple] optgroup { color: var(--muted); font-weight: 500; }
+
+/* switch: a checkbox drawn as a track and a knob */
+.xcore-panel input[type="checkbox"] {
+  -webkit-appearance: none; appearance: none; position: relative; flex: none; margin: 0;
+  width: 46px; height: 28px; border: 0; border-radius: 14px; background: var(--line); cursor: pointer;
+  transition: background-color var(--dur) var(--ease-out);
+}
+.xcore-panel input[type="checkbox"]::before {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--muted);
+  transition: transform var(--dur) var(--ease-out);
+}
+.xcore-panel input[type="checkbox"]::after { content: none; }
+.xcore-panel input[type="checkbox"]:checked { background: var(--accent); }
+.xcore-panel input[type="checkbox"]:checked::before { background: var(--accent-ink); transform: translateX(18px); }
+.xcore-panel input[type="checkbox"]:disabled { background: var(--line); cursor: not-allowed; }
+.xcore-panel input[type="checkbox"]:disabled::before { background: var(--surface); }
+
+/* segmented control */
+.xcore-panel .segmented { display: inline-flex; flex: none; gap: 2px; padding: var(--space-1); border-radius: var(--radius); background: var(--control); }
+.xcore-panel .segmented button { height: 28px; background: transparent; color: var(--ink-2); }
+.xcore-panel .segmented button:hover { background: var(--control-hover); }
+.xcore-panel .segmented button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+
+/* status header: one group, stat blocks split by inset vertical separators */
+.xcore-panel .status { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3) var(--space-5); padding: var(--space-4) 0; }
+.xcore-panel .stats { display: flex; flex-wrap: wrap; align-items: stretch; }
+.xcore-panel .stats > div { display: grid; gap: 2px; padding: 0 var(--space-5); }
+.xcore-panel .stats > div:first-child { padding-left: 0; }
+.xcore-panel .stats > div + div { border-left: 1px solid var(--line); }
+.xcore-panel .stats dt { font-size: 0.93em; color: var(--muted); font-weight: 500; }
+.xcore-panel .stats dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+.xcore-panel .stats > .state { align-content: center; font-weight: 600; }
+.xcore-panel .ratio { display: flex; gap: 2px; height: 6px; min-width: 140px; margin: 4px 0 2px; border-radius: 3px; overflow: hidden; background: var(--surface-2); }
+.xcore-panel .ratio i { display: block; background: var(--accent); }
+.xcore-panel .ratio i + i { background: var(--warn); }
+.xcore-panel .traffic .sub { font-size: 0.9em; white-space: nowrap; }
+.xcore-panel .traffic .dn { color: var(--accent); }
+.xcore-panel .traffic .up { color: var(--warn); }
+.xcore-panel .pill { display: inline-flex; align-items: center; height: 24px; padding: 0 var(--space-2); border-radius: var(--radius-sm); font-weight: 600; background: var(--ok-bg); color: var(--ok); }
+.xcore-panel .pill.off { background: var(--danger-bg); color: var(--danger); }
+.xcore-panel .btns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.xcore-panel .head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-2) 0 var(--space-4); }
+.xcore-panel .head > :only-child { margin-left: auto; }
+.xcore-panel .head p { margin-top: var(--space-1); color: var(--muted); max-width: 60ch; }
+
+/* banner and empty state */
+.xcore-panel .banner { margin: 0 0 var(--space-5); padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--danger-bg); color: var(--danger); }
+.xcore-panel .banner ul { list-style: none; margin-top: var(--space-1); }
+.xcore-panel .banner a { color: inherit; }
+.xcore-panel .empty { padding: var(--space-5) 0; color: var(--muted); }
+
+/* tables inside a group: no outer rule, rows split by line */
+.xcore-panel .table-wrap { position: relative; overflow-x: auto; }
+.xcore-panel table { width: 100%; margin: 0; border-collapse: collapse; background: none; }
+.xcore-panel th { padding: var(--space-3) var(--space-3) var(--space-2) 0; border: 0; background: none; color: var(--muted); font-size: 0.93em; font-weight: 500; text-align: left; white-space: nowrap; }
+.xcore-panel td { padding: var(--space-2) var(--space-3) var(--space-2) 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; vertical-align: middle; }
+.xcore-panel tr:last-child td { padding-bottom: var(--space-3); }
+.xcore-panel tbody tr:first-child td { border-top: 1px solid var(--line); }
+.xcore-panel td.order { width: 3ch; color: var(--muted); font-family: var(--font-mono); font-size: 0.93em; }
+.xcore-panel td.name { font-weight: 500; }
+.xcore-panel td.name a { text-decoration-color: var(--line); }
+.xcore-panel td.act { text-align: right; white-space: nowrap; padding-right: 0; }
+.xcore-panel td.act button + button { margin-left: var(--space-1); }
+.xcore-panel td.sum { color: var(--muted); font-size: 0.93em; }
+.xcore-panel tr.off td:not(.act):not(.sw) { opacity: 0.55; }
+.xcore-panel tr.fixed td { color: var(--muted); }
+.xcore-panel td select { width: 100%; min-width: 11em; background: var(--control); }
+.xcore-panel button.cell { height: 30px; min-width: 7em; justify-content: flex-start; padding: 0 var(--space-2); background: transparent; border-color: var(--line); color: var(--ink-2); font-family: var(--font-mono); font-weight: 400; }
+.xcore-panel button.cell.none { color: var(--muted); font-family: var(--font-sans); }
+.xcore-panel button.cell:hover { background: var(--control-hover); }
+.xcore-panel input.cell { width: 9em; min-height: 30px; padding: 0 var(--space-2); font-family: var(--font-mono); }
+
+/* rule editor */
+.xcore-panel .back { display: inline-block; margin-bottom: var(--space-2); color: var(--muted); font-size: 0.93em; }
+.xcore-panel .check { display: grid; gap: var(--space-1); margin: var(--space-2) 0 var(--space-3); padding: 0; list-style: none; font-size: 0.93em; }
+.xcore-panel .syntax { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-4); padding: var(--space-3) 0; font-size: 0.93em; }
+.xcore-panel .syntax dt { font-family: var(--font-mono); color: var(--ink-2); }
+.xcore-panel .syntax dd { color: var(--muted); }
+.xcore-panel .field-err { display: block; margin-top: 2px; color: var(--danger); font-size: 0.93em; white-space: pre-line; }
+
+/* cron input with highlight: the field text is drawn under a transparent input */
+.xcore-panel .cron { display: grid; gap: var(--space-1); justify-items: end; }
+.xcore-panel .cron-box { position: relative; width: 16em; height: 36px; border-radius: var(--radius-sm); background: var(--control); font-family: var(--font-mono); }
+.xcore-panel .cron-box .hl, .xcore-panel .cron-box input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0 var(--space-3); border: 0; background: transparent; font: inherit; line-height: 36px; letter-spacing: 0; white-space: pre; }
+.xcore-panel .cron-box .hl { overflow: hidden; pointer-events: none; }
+.xcore-panel .cron-box input { color: transparent; caret-color: var(--ink); }
+.xcore-panel .cron-box input:focus-visible { outline-offset: 0; border-radius: var(--radius-sm); }
+.xcore-panel .hl .f0 { color: var(--accent); }
+.xcore-panel .hl .f1 { color: var(--ok); }
+.xcore-panel .hl .f2 { color: var(--warn); }
+.xcore-panel .hl .f3 { color: var(--ink); }
+.xcore-panel .hl .f4 { color: var(--ink-2); }
+.xcore-panel .hl .x { color: var(--danger); text-decoration: underline wavy; }
+.xcore-panel .cron-box:has(input:disabled) { background: transparent; border: 1px dashed var(--line); color: var(--muted); cursor: not-allowed; }
+.xcore-panel .cron-box input:disabled { border: 0; }
+.xcore-panel .cron-box input::placeholder { color: var(--muted); }
+.xcore-panel .cron-text { color: var(--muted); font-size: 0.93em; }
+
+/* subscriptions, balancers, updates, zapret2, log */
+.xcore-panel .chip { padding: 1px var(--space-2); border-radius: var(--radius-sm); background: var(--warn-bg); color: var(--warn); font-size: 0.86em; }
+.xcore-panel .stack { display: grid; gap: var(--space-1); justify-items: stretch; width: min(30em, 100%); }
+.xcore-panel .stack.wide { width: min(36em, 100%); }
+.xcore-panel .stack select { max-width: none; }
+.xcore-panel .stack input[type="text"] { width: 100%; }
+.xcore-panel .inline { display: flex; align-items: center; gap: var(--space-4); }
+.xcore-panel .procs { display: grid; gap: var(--space-1); justify-items: end; }
+.xcore-panel select[multiple] { width: 100%; padding: var(--space-1); }
+.xcore-panel select[multiple] option, .xcore-panel select[multiple] optgroup { padding: var(--space-1) var(--space-2); }
+.xcore-panel .group > .empty { padding: var(--space-5) 0; }
+.xcore-panel p.muted:last-child { padding-bottom: var(--space-5); }
+.xcore-panel .group:has(> pre.log) { padding: 0; overflow: hidden; }
+.xcore-panel pre.log { margin: 0; padding: var(--space-4) var(--space-5); max-height: 60vh; overflow: auto; background: transparent; color: var(--ink-2); font: 400 0.93em/1.5 var(--font-mono); white-space: pre-wrap; word-break: break-word; }
+
+@media (max-width: 60em) {
+  .xcore-panel { padding: var(--space-3) var(--space-3) 0; }
+  .xcore-panel .row { flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+  .xcore-panel .stats > div { padding: 0 var(--space-3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xcore-panel *, .xcore-panel *::before, .xcore-panel *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+.xcore-panel td.name a.rule-link { color: var(--accent); text-decoration: none; }
+.xcore-panel td.name a.rule-link:hover, .xcore-panel td.name a.rule-link:focus-visible { text-decoration: underline; }
+.xcore-panel .rule-link .chev { color: var(--muted); }
+
+/* job banner: running, done, failed */
+.xcore-panel p.job { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--accent-soft); color: var(--ink); }
+.xcore-panel p.job .job-state { flex: none; display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 700; color: var(--accent); }
+.xcore-panel p.job .job-msg { font-weight: 600; }
+.xcore-panel p.job.ok { background: var(--ok-bg); }
+.xcore-panel p.job.ok .job-state { color: var(--ok); }
+.xcore-panel p.job.bad { background: var(--danger-bg); }
+.xcore-panel p.job.bad .job-state { color: var(--danger); }
+.xcore-panel p.job .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent; animation: xcp-spin 0.9s linear infinite; }
+@keyframes xcp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .xcore-panel p.job .spin { animation: none; border-right-color: var(--accent); } }
+
+/* drag to reorder rules */
+.xcore-panel td.grip { width: 30px; padding-right: var(--space-1); }
+.xcore-panel button.handle { width: 28px; height: 30px; padding: 0; background: transparent; color: var(--muted); font-size: 1.2em; cursor: grab; }
+.xcore-panel button.handle:hover { background: var(--control-hover); color: var(--ink); }
+.xcore-panel button.handle[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.xcore-panel tr.dragging td { background: var(--accent-soft); }
+.xcore-panel tr.drop-before td { box-shadow: inset 0 2px 0 var(--accent); }
+.xcore-panel tr.drop-after td { box-shadow: inset 0 -2px 0 var(--accent); }
+.xcore-panel button.handle:focus-visible { outline-offset: -2px; }
+
+/* nodes tab */
+.xcore-panel td.addr { font-family: var(--font-mono); font-size: 0.93em; color: var(--ink-2); white-space: nowrap; }
+.xcore-panel .proto { display: inline-block; padding: 1px var(--space-2); border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 0.86em; }
+.xcore-panel .group > h4 { margin: var(--space-4) 0 0; padding: 0; color: var(--muted); font: 600 0.93em/1.3 var(--font-sans); }
+.xcore-panel .stack textarea { margin-top: 0; min-height: 96px; }
+.xcore-panel .two { display: grid; grid-template-columns: minmax(0, 1fr) 7em; gap: var(--space-2); width: min(30em, 100%); }
+.xcore-panel .two input { width: 100%; }
+.xcore-panel .bad { color: var(--danger); }
+/* node tables share column widths, so groups line up */
+.xcore-panel table.nodes { table-layout: fixed; min-width: 640px; }
+.xcore-panel table.nodes th:nth-child(1) { width: 22%; }
+.xcore-panel table.nodes th:nth-child(2) { width: 24%; }
+.xcore-panel table.nodes th:nth-child(3) { width: 22%; }
+.xcore-panel table.nodes th:nth-child(5) { width: 150px; }
+.xcore-panel table.nodes td { overflow-wrap: anywhere; }

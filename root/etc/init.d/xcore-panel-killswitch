@@ -1,0 +1,10 @@
+#!/bin/sh /etc/rc.common
+# Drops LAN -> WAN forwarding from boot until xcore-panel starts (xcore-panel removes it).
+
+START=20
+
+# the package install also runs this, after xcore-panel is up: arm only without a running core;
+# a service disabled in rc.d never starts, so nothing would lift the block
+start() { /etc/init.d/xcore-panel enabled || return 0; pidof xray >/dev/null || /etc/init.d/xcore-panel ks_on; }
+
+stop() { :; }

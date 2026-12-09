@@ -1,0 +1,48 @@
+config general 'main'
+	option default_target 'node:cfgdef'
+
+config subscription 's1'
+	option name 'Sub One'
+	option url 'https://example.com/sub'
+
+config node 'cfgkeep'
+	option name 'keep'
+	option subscription 's1'
+	option link 'vless://00000000-0000-0000-0000-000000000000@198.51.100.1:443#old'
+
+config node 'cfgdef'
+	option name 'gone-default'
+	option subscription 's1'
+	option link 'vless://00000000-0000-0000-0000-000000000000@198.51.100.2:443#x'
+
+config node 'cfgrule'
+	option name 'gone-rule'
+	option subscription 's1'
+	option link 'vless://00000000-0000-0000-0000-000000000000@198.51.100.3:443#x'
+
+config node 'cfgbal'
+	option name 'gone-fallback'
+	option subscription 's1'
+	option link 'vless://00000000-0000-0000-0000-000000000000@198.51.100.4:443#x'
+
+config node 'cfgmem'
+	option name 'gone-member'
+	option subscription 's1'
+	option link 'vless://00000000-0000-0000-0000-000000000000@198.51.100.7:443#x'
+
+config node 'cfgdel'
+	option name 'gone-unused'
+	option subscription 's1'
+	option link 'vless://00000000-0000-0000-0000-000000000000@198.51.100.5:443#x'
+
+config node 'other'
+	option name 'keep'
+	option subscription 's2'
+	option link 'vless://00000000-0000-0000-0000-000000000000@198.51.100.6:443#x'
+
+config rule 'r1'
+	option target 'node:cfgrule'
+
+config balancer 'b1'
+	option fallback 'node:cfgbal'
+	list node 'cfgmem'

@@ -1,0 +1,14 @@
+# @LAN@ is replaced by the LAN interface name
+add table inet xcore_panel_ks
+delete table inet xcore_panel_ks
+table inet xcore_panel_ks {
+	chain forward {
+		type filter hook forward priority filter - 10; policy accept;
+		iifname "@LAN@" oifname != "@LAN@" drop
+	}
+	# no real answers for proxied names while the core is down
+	chain input {
+		type filter hook input priority filter - 10; policy accept;
+		iifname "@LAN@" meta l4proto { tcp, udp } th dport 53 reject
+	}
+}
