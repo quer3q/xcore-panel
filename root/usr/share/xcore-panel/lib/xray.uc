@@ -1,5 +1,5 @@
 import { parse } from 'links';
-import { markval, needs_xray, list, split_matches } from 'config';
+import { markval, needs_xray, list, split_matches, acl_groups } from 'config';
 
 // Builds the xray config object from the loaded UCI config.
 
@@ -81,12 +81,14 @@ function build(cfg, problems) {
 		let b = cfg.bals[sec], st = b?.strategy || 'random';
 		if (!b) return null;
 		if (!(st in ['random', 'roundRobin', 'leastPing', 'leastLoad'])) return err(rname, `balancer ${sec}: bad strategy`);
+		// one balancer per tag: several rules and ACLs may point at it
+		let tag = 'bal-' + sec + suffix(m);
+		if (length(filter(balancers, (x) => x.tag == tag))) return tag;
 		// marked clones use another prefix: selectors match by prefix
 		let pre = m ? sprintf('balm%x-%s-', m, sec) : `bal-${sec}-`, k = 0;
 		for (let id in list(b.node))
 			if (cfg.nodes[id] && node(id, m, pre + (++k), rname)) continue;
 		if (!k) return err(rname, `balancer ${sec} has no nodes`);
-		let tag = 'bal-' + sec + suffix(m);
 		let bal = { tag: tag, selector: [pre], strategy: { type: st } };
 		if (b.fallback) bal.fallbackTag = node(b.fallback, m, null, rname);
 		let url = b.probe_url || 'https://www.google.com/generate_204', iv = b.probe_interval || '5m';
@@ -121,7 +123,14 @@ function build(cfg, problems) {
 
 	// xray's own queries to numa and dnsmasq must not follow the default target
 	let rr = [{ type: 'field', inboundTag: ['dns-in'], outboundTag: 'dns-out' }, { type: 'field', ip: ['127.0.0.0/8'], outboundTag: 'direct' }];
-	let used = [];
+	let used = [], ag = acl_groups(cfg).list;
+	// ACL targets sit before user rules: the Routing tab is skipped for these devices
+	for (let x in ag) {
+		let res = resolve(x.target, '', 'ACL');
+		if (!res) continue;
+		if (x.quic && res.proxy) push(rr, { type: 'field', inboundTag: [x.tag], network: 'udp', port: '443', outboundTag: 'block' });
+		push(rr, { type: 'field', inboundTag: [x.tag], network: 'tcp,udp', ...res.t });
+	}
 	for (let r in cfg.rules) {
 		if (!r.enabled) continue;
 		let res = resolve(r.target, r.mark, r.name);
@@ -167,6 +176,10 @@ function build(cfg, problems) {
 				streamSettings: { sockopt: { tproxy: 'tproxy' } },
 				// routeOnly: a sniffed name must not replace the IP destination, or IP rules are skipped
 				sniffing: { enabled: length(sniff) > 0, destOverride: sniff, routeOnly: all } },
+			...map(ag, (x) => ({ tag: x.tag, listen: '127.0.0.1', port: x.port, protocol: 'tunnel',
+				settings: { allowedNetwork: 'tcp,udp', followRedirect: true },
+				streamSettings: { sockopt: { tproxy: 'tproxy' } },
+				sniffing: { enabled: length(sniff) > 0, destOverride: sniff, routeOnly: all } })),
 			{ tag: 'dns-in', listen: '0.0.0.0', port: +g.dns_port, protocol: 'tunnel',
 				settings: { allowedNetwork: 'tcp,udp', rewriteAddress: '127.0.0.1', rewritePort: 53 } }
 		],

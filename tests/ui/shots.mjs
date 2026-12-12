@@ -100,6 +100,33 @@ try {
 	await page.setDragInterception(false);
 	await page.waitForFunction(n => +((document.querySelector('[data-indicator="uci-changes"]')?.textContent || '').match(/\d+/) || [ 0 ])[0] > n, { timeout: 5000 }, n2).catch(() => errors.push('drag did not stage'));
 	if (await order() === o1) errors.push('drag did not change the order');
+	// ACL: list, edit, narrow screen; bad source rejected, valid one and reorder stage.
+	await shot('admin/services/xcore-panel/acl', 'acl', '.xcore-panel tbody tr[data-sid]');
+	await page.setViewport({ width: 375, height: 800 });
+	await shot('admin/services/xcore-panel/acl', 'acl-375', '.xcore-panel tbody tr[data-sid]');
+	if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) errors.push('acl overflows sideways at 375 px');
+	await page.setViewport({ width: 1440, height: 900 });
+	await shot('admin/services/xcore-panel/acl/a1', 'acl-edit', '#f-src');
+	const sources = () => page.$$eval('#devs .row .grow .lbl.mono, #devs .row .grow .hint.mono', e => e.length);
+	const m0 = await sources(), a0 = await staged();
+	await page.type('#f-src', '192.0.2.300');
+	await page.click('#add-src');
+	if (!(await page.$eval('#f-src', e => e.getAttribute('aria-invalid') == 'true')) || await sources() != m0 || await staged() != a0) errors.push('bad ACL source not rejected');
+	await page.screenshot({ path: `${out}acl-edit-error.png`, fullPage: true });
+	await page.$eval('#f-src', e => { e.value = ''; });
+	await page.type('#f-src', '192.0.2.40');
+	await page.click('#add-src');
+	await page.waitForFunction(n => +((document.querySelector('[data-indicator="uci-changes"]')?.textContent || '').match(/\d+/) || [ 0 ])[0] > n, { timeout: 5000 }, a0).catch(() => errors.push('ACL source add did not stage'));
+	if (await sources() <= m0) errors.push('ACL source not listed');
+	await page.goto(`${base}/admin/services/xcore-panel/acl`, { waitUntil: 'networkidle0' });
+	await page.waitForSelector(grip(1));
+	const ao = () => page.$$eval('.xcore-panel tbody tr[data-sid]', rs => rs.map(r => r.dataset.sid).join()), ao0 = await ao(), an0 = await staged();
+	await page.focus(grip(1));
+	await page.keyboard.press('Space');
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('Space');
+	await page.waitForFunction(n => +((document.querySelector('[data-indicator="uci-changes"]')?.textContent || '').match(/\d+/) || [ 0 ])[0] > n, { timeout: 5000 }, an0).catch(() => errors.push('ACL move did not stage'));
+	if (await ao() === ao0) errors.push('ACL move did not change the order');
 	// A switch edit is staged into Unsaved Changes without Save.
 	await page.goto(`${base}/admin/services/xcore-panel/settings`, { waitUntil: 'networkidle0' });
 	await page.waitForSelector('#f-killswitch');

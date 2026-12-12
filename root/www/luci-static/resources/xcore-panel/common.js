@@ -92,6 +92,7 @@ return baseclass.extend({
 	},
 
 	ruleUrl: function(sid) { return L.url('admin/services/xcore-panel/rule', sid); },
+	aclUrl: function(sid) { return L.url('admin/services/xcore-panel/acl', sid); },
 
 	// Job banner from status.job: state in bold, then the message. Returns an element, or '' without a job.
 	// A success shows only if this page saw the job run; failures stay until rpcd drops them (24 h).
@@ -261,6 +262,95 @@ return baseclass.extend({
 	},
 
 	theme: theme,
+
+	// Mixin for list views of one section type (this.type) with a grip column: needs this.body, this.live, this.held, draw().
+	reorder: {
+		// Moves a rule before or after another one, then redraws with focus on its grip.
+		move: function(sid, other, after) {
+			uci.move('xcore-panel', sid, other, after);
+			this.draw();
+			this.body.querySelector('button.handle[data-sid="%s"]'.format(sid))?.focus();
+		},
+
+		ruleName: function(sid) { return uci.get('xcore-panel', sid, 'name') || sid; },
+		rank: function(sid) { return uci.sections('xcore-panel', this.type).map(function(r) { return r['.name']; }).indexOf(sid) + 1; },
+
+		// Mouse: the row is draggable only while the grip is held, so inputs in it keep text selection.
+		dnd: function(tbody) {
+			var self = this, drag = null,
+			    clear = function() { tbody.querySelectorAll('tr').forEach(function(r) { r.classList.remove('drop-before', 'drop-after'); }); },
+			    over = function(ev) { var tr = ev.target.closest('tr[data-sid]'); return drag && tr && tr.dataset.sid != drag ? tr : null; };
+			tbody.addEventListener('mousedown', function(ev) { var tr = ev.target.closest('button.handle')?.closest('tr'); if (tr) tr.draggable = true; });
+			tbody.addEventListener('dragstart', function(ev) {
+				var tr = ev.target.closest('tr[data-sid]');
+				if (!tr) return;
+				drag = tr.dataset.sid;
+				tr.classList.add('dragging');
+				ev.dataTransfer.effectAllowed = 'move';
+				ev.dataTransfer.setData('text/plain', drag);
+			});
+			tbody.addEventListener('dragover', function(ev) {
+				var tr = over(ev);
+				if (!tr) return;
+				ev.preventDefault();
+				var r = tr.getBoundingClientRect();
+				clear();
+				tr.classList.add(ev.clientY < r.top + r.height / 2 ? 'drop-before' : 'drop-after');
+			});
+			tbody.addEventListener('drop', function(ev) {
+				var tr = over(ev);
+				if (!tr) return;
+				ev.preventDefault();
+				var sid = drag, after = tr.classList.contains('drop-after');
+				drag = null;
+				self.move(sid, tr.dataset.sid, after);
+				stage();
+				self.live.textContent = _('%s is now number %d').format(self.ruleName(sid), self.rank(sid));
+			});
+			tbody.addEventListener('dragend', function() { drag = null; clear(); tbody.querySelectorAll('tr[draggable]').forEach(function(r) { r.draggable = false; r.classList.remove('dragging'); }); });
+			tbody.addEventListener('mouseup', function() { if (!drag) tbody.querySelectorAll('tr[draggable]').forEach(function(r) { r.draggable = false; }); });
+		},
+
+		// Keyboard on a grip: Space or Enter picks up and drops, arrows move, Escape puts it back. A drop that changed the order is staged.
+		keys: function(ev) {
+			var h = ev.target.closest('button.handle');
+			if (!h) return;
+			var self = this, sid = h.dataset.sid, rules = uci.sections('xcore-panel', this.type), ids = rules.map(function(r) { return r['.name']; }), i = ids.indexOf(sid), name = this.ruleName(sid);
+			// Space also clicks on keyup; swallow it so the click does not stage.
+			if (ev.type == 'keyup') { if (ev.key == ' ') ev.preventDefault(); return; }
+			var redraw = function() { self.draw(); self.body.querySelector('button.handle[data-sid="%s"]'.format(sid))?.focus(); };
+			if (ev.key == ' ' || ev.key == 'Enter') {
+				ev.preventDefault();
+				if (this.held && this.held.sid == sid) {
+					var moved = this.held.from != i;
+					this.held = null;
+					redraw();
+					if (moved) stage();
+					this.live.textContent = moved ? _('%s dropped at number %d').format(name, i + 1) : _('%s dropped, order unchanged').format(name);
+				}
+				else {
+					this.held = { sid: sid, from: i };
+					redraw();
+					this.live.textContent = _('%s picked up at number %d. Arrows move, Space drops, Escape cancels.').format(name, i + 1);
+				}
+			}
+			else if (this.held && this.held.sid == sid && (ev.key == 'ArrowUp' || ev.key == 'ArrowDown')) {
+				ev.preventDefault();
+				var up = ev.key == 'ArrowUp', j = up ? i - 1 : i + 1;
+				if (j < 0 || j >= ids.length) return;
+				uci.move('xcore-panel', sid, ids[j], !up);
+				redraw();
+				this.live.textContent = _('%s, number %d').format(name, j + 1);
+			}
+			else if (this.held && this.held.sid == sid && ev.key == 'Escape') {
+				var rest = ids.filter(function(x) { return x != sid; }), from = this.held.from;
+				if (from != i) uci.move('xcore-panel', sid, rest[from] || rest[rest.length - 1], !rest[from]);
+				this.held = null;
+				redraw();
+				this.live.textContent = _('%s back at number %d').format(name, from + 1);
+			}
+		}
+	},
 
 	// Valid packet mark: empty, or hex that stays clear of the tproxy mark. Returns an error text or null.
 	markError: function(v) {

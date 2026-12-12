@@ -1,6 +1,6 @@
 import { cidrs } from 'geodat';
 import { readfile } from 'fs';
-import { markval, needs_xray, split_matches } from 'config';
+import { markval, needs_xray, split_matches, acl_groups } from 'config';
 
 // Builds the nft file: it replaces table inet xcore_panel atomically.
 
@@ -19,6 +19,14 @@ function doh_list() {
 		l = trim(replace(l, /#.*/, ''));
 		if (l != '') push(r, l);
 	}
+	return r;
+}
+
+// nft match strings for an ACL's sources (validated by check); nft merges overlapping set elements
+function acl_src(a) {
+	let mac = filter(a.source, (s) => index(s, ':') >= 0), ip = filter(a.source, (s) => index(s, ':') < 0), r = [];
+	if (length(mac)) push(r, `ether saddr { ${join(', ', mac)} }`);
+	if (length(ip)) push(r, `ip saddr { ${join(', ', ip)} }`);
 	return r;
 }
 
@@ -41,26 +49,51 @@ function build(cfg, problems) {
 	let t = 'add table inet xcore_panel\ndelete table inet xcore_panel\ntable inet xcore_panel {\n';
 	t += set('proxy4', proxy) + set('bypass4', BYPASS);
 	if (force) t += set('doh4', doh_list());
-	t += `\tchain dns {\n\t\ttype nat hook prerouting priority dstnat - 5; policy accept;\n`;
-	t += `\t\t${lan} meta l4proto { tcp, udp } th dport 53 redirect to :${g.dns_port}\n\t}\n`;
-	if (force) {
-		t += `\tchain rej {\n\t\ttype filter hook forward priority filter - 5; policy accept;\n`;
-		t += `\t\t${lan} tcp dport 853 reject with tcp reset\n\t\t${lan} udp dport 853 reject\n`;
-		t += `\t\t${lan} ip daddr @doh4 tcp dport 443 reject with tcp reset\n\t\t${lan} ip daddr @doh4 udp dport 443 reject\n\t}\n`;
-	}
-	t += `\tchain pre {\n\t\ttype filter hook prerouting priority mangle - 5; policy accept;\n`;
-	// tcp only: for udp it hands client packets to xray's reply socket, which never reads them
-	t += `\t\t${lan} meta l4proto tcp socket transparent 1 meta mark set ${mark} accept\n`;
-	// mangle runs before the dstnat DNS redirect
-	t += `\t\t${lan} meta l4proto { tcp, udp } th dport 53 return\n`;
+	let acls = filter(cfg.acls, (a) => a.enabled), gr = acl_groups(cfg);
+	let gl = (a, act) => map(acl_src(a), (m) => `\t\t${lan} ${m} ${act}\n`);
+	// with ACLs the global bodies live in regular chains so ACL lines can goto them in order
+	let chain = (name, hook, body, acl) => `\tchain ${name} {\n${hook ? `\t\ttype ${hook}; policy accept;\n` : ''}${acl}${body}\t}\n`;
+	let dns = `\t\t${lan} meta l4proto { tcp, udp } th dport 53 redirect to :${g.dns_port}\n`;
+	let rej = `\t\t${lan} tcp dport 853 reject with tcp reset\n\t\t${lan} udp dport 853 reject\n` +
+		`\t\t${lan} ip daddr @doh4 tcp dport 443 reject with tcp reset\n\t\t${lan} ip daddr @doh4 udp dport 443 reject\n`;
+	let top = `\t\t${lan} meta l4proto tcp socket transparent 1 meta mark set ${mark} accept\n` + // tcp only: for udp it hands client packets to xray's reply socket, which never reads them
+		// mangle runs before the dstnat DNS redirect
+		`\t\t${lan} meta l4proto { tcp, udp } th dport 53 return\n`;
 	// leave DoT/DoQ and known DoH to the forward rejects; tproxy would take them first in all mode
 	if (force)
-		t += `\t\t${lan} meta l4proto { tcp, udp } th dport 853 return\n\t\t${lan} ip daddr @doh4 th dport 443 return\n`;
+		top += `\t\t${lan} meta l4proto { tcp, udp } th dport 853 return\n\t\t${lan} ip daddr @doh4 th dport 443 return\n`;
 	let dst = [...(g.fakedns != '0' ? [`ip daddr ${g.fakedns_pool}`] : []), all ? 'ip daddr != @bypass4' : 'ip daddr @proxy4'];
+	let pre = '';
 	for (let m in dst)
 		for (let p in ['tcp', 'udp'])
-			t += `\t\t${lan} ${m} meta l4proto ${p} meta mark set ${mark} tproxy ip to 127.0.0.1:${g.tproxy_port} accept\n`;
-	return t + '\t}\n}\n';
+			pre += `\t\t${lan} ${m} meta l4proto ${p} meta mark set ${mark} tproxy ip to 127.0.0.1:${g.tproxy_port} accept\n`;
+	let ad = '', ar = '', ap = '';
+	for (let a in acls) {
+		let byp = a.target == 'bypass', grp = gr.of[a.id];
+		ad += join('', gl(a, byp ? 'return' : 'goto dns_g'));
+		ar += join('', gl(a, byp ? 'return' : 'goto rej_g'));
+		if (byp) ap += join('', gl(a, 'return'));
+		else if (a.target == 'rules') ap += join('', gl(a, 'goto pre_g'));
+		else for (let m in acl_src(a)) {
+			// the pool first: a custom pool may sit inside @bypass4
+			for (let d in [...(g.fakedns != '0' ? [`ip daddr ${g.fakedns_pool}`] : []), 'ip daddr != @bypass4'])
+				for (let p in ['tcp', 'udp'])
+					ap += `		${lan} ${m} ${d} meta l4proto ${p} meta mark set ${mark} tproxy ip to 127.0.0.1:${grp.port} accept\n`;
+			// tproxy takes only tcp and udp: Block must drop the rest (ICMP) too
+			if (a.target == 'block') ap += `		${lan} ${m} ip daddr != @bypass4 drop\n`;
+			ap += `		${lan} ${m} return\n`;
+		}
+	}
+	let hd = (n, h) => `${n == 'dns' ? 'nat' : 'filter'} hook ${h}`;
+	if (length(acls)) {
+		t += chain('dns_g', null, dns, '') + chain('dns', hd('dns', 'prerouting priority dstnat - 5'), '\t\tgoto dns_g\n', ad);
+		if (force) t += chain('rej_g', null, rej, '') + chain('rej', hd('rej', 'forward priority filter - 5'), '\t\tgoto rej_g\n', ar);
+		t += chain('pre_g', null, pre, '') + chain('pre', hd('pre', 'prerouting priority mangle - 5'), '\t\tgoto pre_g\n', top + ap);
+		return t + '}\n';
+	}
+	t += chain('dns', hd('dns', 'prerouting priority dstnat - 5'), dns, '');
+	if (force) t += chain('rej', hd('rej', 'forward priority filter - 5'), rej, '');
+	return t + chain('pre', hd('pre', 'prerouting priority mangle - 5'), pre, top) + '}\n';
 }
 
-export { build };
+export { build, acl_src };

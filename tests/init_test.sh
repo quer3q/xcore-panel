@@ -61,7 +61,7 @@ ks_off; grep -q 'delete table inet xcore_panel_ks' /tmp/xcore-panel-test-nft || 
 # reload skips the restart only while the built config and the routing/memory settings match
 DIR=/tmp/xcore-panel-test-run; rm -rf $DIR; mkdir -p $DIR
 unchanged && fail "unchanged without a running config"
-cp $DIR/next/config.json $DIR/next/xcore-panel.nft $DIR/
+cp $DIR/next/config.json $DIR/next/xcore-panel.nft $DIR/next/killswitch.nft $DIR/
 config_load xcore-panel
 echo "0x00000100 100 GOMEMLIMIT=$(( $(mem_limit) * 3 / 4 ))MiB" > $DIR/stamp
 unchanged || fail "same config seen as changed"
@@ -81,4 +81,7 @@ sed() { echo 999999; }
 rm -f /var/run/xcore-panel.memcheck; memcheck; [ -e $DIR/restarts ] || fail "memcheck did not restart"
 rm -f $DIR/restarts; memcheck; [ -e $DIR/restarts ] && fail "memcheck cooldown"
 unset -f sed
+# the generated killswitch file wins over the shipped one
+nft() { cat > /tmp/xcore-panel-test-ks; }
+echo 'generated-ks' > $DIR/killswitch.nft; ks_on; grep -q generated-ks /tmp/xcore-panel-test-ks || fail "generated killswitch file not used"
 echo "init_test ok"

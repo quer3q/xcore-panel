@@ -16,12 +16,14 @@ function list(v) {
 
 function load() {
 	let all = cursor(getenv('XCORE_PANEL_CONFDIR') || null).get_all('xcore-panel') || {};
-	let cfg = { g: { ...DEF }, nodes: {}, norder: [], bals: {}, rules: [] };
+	let cfg = { g: { ...DEF }, nodes: {}, norder: [], bals: {}, rules: [], acls: [] };
 	for (let s in sort(values(all), (a, b) => a['.index'] - b['.index'])) {
 		let t = s['.type'], id = s['.name'];
 		if (t == 'general') cfg.g = { ...DEF, ...s };
 		else if (t == 'node') { cfg.nodes[id] = s; push(cfg.norder, id); }
 		else if (t == 'balancer') cfg.bals[id] = s;
+		else if (t == 'acl')
+			push(cfg.acls, { id: id, name: s.name || id, enabled: s.enabled != '0', target: s.target || 'rules', block_quic: s.block_quic != '0', source: list(s.source) });
 		else if (t == 'rule')
 			push(cfg.rules, { id: id, name: s.name || id, enabled: s.enabled != '0', target: s.target || 'direct',
 				mark: s.mark, network: s.network || 'tcp,udp', block_quic: s.block_quic != '0', match: filter(list(s.match), (m) => trim(m) != '' && substr(trim(m), 0, 1) != '#') });
@@ -53,4 +55,20 @@ function split_matches(ms) {
 	return r;
 }
 
-export { load, list, markval, needs_xray, split_matches };
+// Enabled ACLs sharing a node/balancer/block target (and QUIC flag) share one extra tproxy inbound.
+// shortcut: fixed offset, make it an option if it clashes
+function acl_groups(cfg) {
+	let r = { list: [], of: {} }, idx = {};
+	for (let a in cfg.acls) {
+		if (!a.enabled || a.target in ['rules', 'bypass']) continue;
+		let q = a.target != 'block' && a.block_quic, k = a.target + '/' + q;
+		if (idx[k] == null) {
+			idx[k] = length(r.list);
+			push(r.list, { target: a.target, quic: q, tag: 'acl-' + idx[k], port: +cfg.g.tproxy_port + 10 + idx[k] });
+		}
+		r.of[a.id] = r.list[idx[k]];
+	}
+	return r;
+}
+
+export { acl_groups, load, list, markval, needs_xray, split_matches };

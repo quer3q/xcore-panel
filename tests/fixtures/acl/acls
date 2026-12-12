@@ -1,0 +1,22 @@
+config acl 'a1'
+	option name 'Bypass box'
+	list source '02:00:00:00:00:01'
+	list source '192.0.2.0/28'
+	option target 'bypass'
+
+config acl 'a2'
+	option name 'Node box'
+	list source '02:00:00:00:00:02'
+	list source '198.51.100.5-198.51.100.9'
+	option target 'node:n1'
+
+config acl 'a3'
+	option name 'Exception'
+	list source '203.0.113.7'
+	option target 'rules'
+
+# same balancer as rule nf: one balancer tag in config.json
+config acl 'a4'
+	option name 'Balanced box'
+	list source '203.0.113.8'
+	option target 'balancer:b1'

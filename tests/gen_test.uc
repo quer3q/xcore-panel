@@ -80,3 +80,24 @@ eq(index(readfile('/tmp/gen-t-gen_nofake/xcore-panel.nft'), '198.18.0.0/15'), -1
 r = gen('gen_bad');
 eq(r.code, 1, 'bad geosite exit');
 eq(json(trim(r.out)).level, 'error', 'bad geosite error');
+
+// ACLs: the gen fixture plus fixtures/acl/acls
+system('mkdir -p /tmp/gen-t-acl && cat /w/tests/fixtures/gen/xcore-panel /w/tests/fixtures/acl/acls > /tmp/gen-t-acl/xcore-panel');
+system('XCORE_PANEL_CONFDIR=/tmp/gen-t-acl ucode -L /w/root/usr/share/xcore-panel/lib /w/root/usr/share/xcore-panel/gen.uc -o /tmp/gen-t-acl/o >/dev/null');
+c = json(readfile('/tmp/gen-t-acl/o/config.json'));
+let ib = filter(c.inbounds, (x) => x.tag == 'acl-0')[0];
+eq([ib.port, ib.sniffing.destOverride], [10820, ['fakedns']], 'acl inbound');
+let ai = index(c.routing.rules, filter(c.routing.rules, (x) => x.inboundTag && x.inboundTag[0] == 'acl-0' && x.network == 'tcp,udp')[0]);
+let li = index(c.routing.rules, filter(c.routing.rules, (x) => x.ip && x.ip[0] == '127.0.0.0/8')[0]);
+eq([ai, c.routing.rules[ai].outboundTag, c.routing.rules[ai - 1].port], [li + 2, 'node-n1', '443'], 'acl rule after loopback, QUIC block before it');
+let nf = readfile('/tmp/gen-t-acl/o/xcore-panel.nft');
+eq(index(nf, 'iifname "br-lan" ether saddr { 02:00:00:00:00:01 } return') > 0 &&
+	index(nf, 'ip saddr { 198.51.100.5-198.51.100.9 } ip daddr != @bypass4 meta l4proto udp meta mark set 0x00000100 tproxy ip to 127.0.0.1:10820 accept') > 0 &&
+	index(nf, 'ip saddr { 203.0.113.7 } goto pre_g') > 0 && index(nf, 'chain rej_g') > 0, true, 'acl nft lines');
+let ks = readfile('/tmp/gen-t-acl/o/killswitch.nft');
+eq(length(match(ks, /iifname "@LAN@" ip saddr \{ 192.0.2.0\/28 \} return/g)), 2, 'killswitch exempts bypass in both chains');
+eq(index(ks, 'iifname "@LAN@" ether saddr { 02:00:00:00:00:02 } oifname != "@LAN@" drop') > 0, true, 'killswitch keeps non-bypass ACL devices blocked');
+eq(index(readfile('/tmp/gen-t-gen/killswitch.nft'), 'saddr'), -1, 'no ACL: stock killswitch');
+r = gen('gen_acl_bad');
+eq([r.code, index(r.out, 'bad source: 1.1.1.1; drop') > 0, index(r.out, 'bad source: 192.0.2.08') > 0], [1, true, true], 'bad ACL sources rejected');
+eq(length(filter(c.routing.balancers, (b) => b.tag == 'bal-b1')), 1, 'rule and ACL share one balancer');

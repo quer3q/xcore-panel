@@ -128,13 +128,16 @@ passwall2_running() {
 # Killswitch: table inet xcore_panel_ks drops LAN -> WAN while the service is enabled but xray is down.
 ks_off() { nft delete table inet xcore_panel_ks 2>/dev/null; }
 ks_on() {
-	local ks lan
+	local ks lan f
 	is_enabled || return 0
 	config_get ks main killswitch 1
 	config_get lan main lan_ifname br-lan
 	[ "$ks" = 1 ] || return 0
 	passwall2_running && return 0
-	sed "s/@LAN@/$lan/g" /usr/share/xcore-panel/killswitch.nft | nft -f -
+	# the generator's copy exempts bypass ACL devices; the shipped one serves early boot
+	f=$DIR/killswitch.nft; [ -f $f ] || f=/usr/share/xcore-panel/killswitch.nft
+	# a generated file nft rejects must not leave the LAN open
+	sed "s/@LAN@/$lan/g" $f | nft -f - 2>/dev/null || sed "s/@LAN@/$lan/g" /usr/share/xcore-panel/killswitch.nft | nft -f -
 }
 
 start_service() {
@@ -161,7 +164,8 @@ start_checked() {
 	config_get table main route_table 100
 
 	mkdir -p $DIR
-	rm -f $DIR/problems.json
+	# a failed build must not keep old bypass exemptions
+	rm -f $DIR/problems.json $DIR/killswitch.nft
 	$UC /usr/share/xcore-panel/gen.uc > $DIR/gen.out 2> $DIR/gen.err || rc=1
 	if [ $rc != 0 ]; then
 		# gen.uc writes problems.json itself; without it the generator crashed
@@ -256,7 +260,7 @@ unchanged() {
 	config_get table main route_table 100
 	config_get guard main mem_guard 1
 	[ "$guard" = 1 ] && gomem="GOMEMLIMIT=$(( $(mem_limit) * 3 / 4 ))MiB"
-	if cmp -s $n/config.json $DIR/config.json && cmp -s $n/xcore-panel.nft $DIR/xcore-panel.nft &&
+	if cmp -s $n/config.json $DIR/config.json && cmp -s $n/xcore-panel.nft $DIR/xcore-panel.nft && cmp -s $n/killswitch.nft $DIR/killswitch.nft &&
 		[ "$mark $table $gomem" = "$(cat $DIR/stamp 2>/dev/null)" ]; then return 0; fi
 	if ! XRAY_LOCATION_ASSET=$ASSET $BIN run -test -c $n/config.json > $DIR/test.out 2>&1; then
 		problem_line $DIR/problems.json "xray test failed: $(tail -n 1 $DIR/test.out)"

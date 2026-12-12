@@ -27,10 +27,16 @@ function codeset(kind, g, outdir) {
 }
 
 function ipv4(s) {
-	let m = match(s, /^([0-9]+)\.([0-9]+)\.([0-9]+)\.([0-9]+)(\/([0-9]+))?$/);
+	// no leading zeros: nft reads 010 as octal and 08 as a hostname
+	let m = match(s, /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\/(0|[1-9][0-9]*))?$/);
 	if (!m) return false;
 	for (let i = 1; i <= 4; i++) if (+m[i] > 255) return false;
 	return m[6] == null || +m[6] <= 32;
+}
+
+function iple(a, b) {
+	let n = (s) => { let v = 0; for (let y in split(s, '.')) v = v * 256 + +y; return v; };
+	return n(a) <= n(b);
 }
 
 // Returns an error string, or null when the match is valid.
@@ -61,6 +67,17 @@ function check(cfg, outdir) {
 	// 0 would route all unmarked traffic to tproxy; zapret2 owns 0x2c000000
 	if (!tm || (tm & 0x2c000000)) add('error', 'general', `bad tproxy_mark: ${g.tproxy_mark}`);
 	if (!target_ok(g.default_target)) add('error', 'general', `unknown default_target: ${g.default_target}`);
+	// sources reach the nft file: only these shapes may pass
+	let ip4 = (s) => match(s, /^[0-9.]+$/) && ipv4(s);
+	let src_ok = (s) => match(s, /^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/) || ip4(s) ||
+		(match(s, /^[0-9.]+\/[0-9]+$/) && ipv4(s)) ||
+		(match(s, /^[0-9.]+-[0-9.]+$/) && ip4(split(s, '-')[0]) && ip4(split(s, '-')[1]) && iple(split(s, '-')[0], split(s, '-')[1]));
+	for (let a in cfg.acls) {
+		if (!a.enabled) continue;
+		if (!(a.target in ['rules', 'bypass']) && !target_ok(a.target)) add('error', a.name, `unknown target: ${a.target}`);
+		if (!length(a.source)) add('error', a.name, 'no devices');
+		for (let x in a.source) if (!src_ok(x)) add('error', a.name, `bad source: ${x}`);
+	}
 	for (let r in cfg.rules) {
 		if (!r.enabled) continue;
 		if (!target_ok(r.target)) add('error', r.name, `unknown target: ${r.target}`);

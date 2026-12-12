@@ -1,0 +1,8 @@
+config general 'main'
+	option enabled '1'
+
+config acl 'x'
+	option name 'Bad'
+	list source '1.1.1.1; drop'
+	list source '192.0.2.08'
+	option target 'rules'

@@ -47,7 +47,7 @@ return view.extend(Object.assign({
 
 	del: function(b) {
 		var self = this, sid = b['.name'],
-		    used = uci.sections('xcore-panel', 'rule').filter(function(r) { return r.target == 'balancer:' + sid; }).map(function(r) { return r.name || r['.name']; });
+		    used = uci.sections('xcore-panel', 'rule').concat(uci.sections('xcore-panel', 'acl')).filter(function(r) { return r.target == 'balancer:' + sid; }).map(function(r) { return r.name || r['.name']; });
 		xp.confirmDelete(_('Delete balancer'),
 			_('Delete "%s"?').format(b.name || sid) + (used.length ? ' ' + _('Still in use by: %s. They will point at nothing.').format(used.join(', ')) : ''),
 			function() { uci.remove('xcore-panel', sid); self.draw(); });

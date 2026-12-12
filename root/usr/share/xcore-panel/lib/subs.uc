@@ -19,6 +19,7 @@ function merge(c, sec, res) {
 
 	let refs = {};
 	c.foreach(P, 'rule', r => { refs[r.target] = true; });
+	c.foreach(P, 'acl', a => { refs[a.target] = true; });
 	c.foreach(P, 'balancer', b => { refs[b.fallback] = true; for (let id in list(b.node)) refs[id] = true; });
 	refs[c.get(P, 'main', 'default_target')] = true;
 

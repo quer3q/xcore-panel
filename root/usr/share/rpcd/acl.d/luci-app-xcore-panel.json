@@ -4,6 +4,7 @@
 		"read": {
 			"uci": [ "xcore-panel" ],
 			"ubus": {
+				"luci-rpc": [ "getHostHints" ],
 				"xcore-panel": [ "status", "log", "check", "zapret", "lookup", "link" ]
 			}
 		},

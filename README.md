@@ -25,11 +25,23 @@ The LuCI page has these tabs and follows LuCI's dark or light mode:
 - Balancers: groups of nodes with a strategy.
 - Updates: xray-core, geodata and subscriptions, each with a schedule.
 - Lookup: takes a domain or an IP and shows which routing rule applies and which geosite and geoip lists contain it.
+- ACL: per-device rules. Match a device by MAC, IP, CIDR or IP range and send it to Routing rules, Bypass, Block, a node or a balancer. The first matching ACL rule wins, top to bottom. Devices that match nothing follow the Routing tab.
 - Settings: the options below.
 - Log: the xcore-panel and xray-core logs.
 - zapret2: zapret2's status, and which rules carry the mark it queues (it works with [zapret2-openwrt](https://github.com/quer3q/zapret2-openwrt)).
 
 DNS from the LAN on port 53 goes to xray's FakeDNS, so domain rules work for every device with no setup on the device. With `force_dns` (default 1), the LAN's DoT (port 853) and known DoH servers are blocked, so browsers fall back to plain DNS.
+
+### ACL
+
+Each ACL rule has a name, one or more devices and a target. Block QUIC (default on) applies to node and balancer targets.
+
+- Routing rules: the device follows the Routing tab. Put it above a wider rule to make an exception.
+- Bypass: the device stays out of xcore-panel. Its DNS is not redirected, DoT and DoH are not blocked, and nothing is proxied. It also keeps internet while xray-core is down, because the kill switch skips it. This starts after the service has started once since boot.
+- Block: the device's IPv4 traffic to the internet is dropped.
+- Node or balancer: the device's TCP and UDP to public addresses goes there. The Routing tab is skipped for it.
+
+DNS stays shared. A device on a node or balancer target still asks the router, and the name is restored from FakeDNS. A phone with a private Wi-Fi address needs a fixed address for this network, or an IP match instead.
 
 ### Kill switch
 

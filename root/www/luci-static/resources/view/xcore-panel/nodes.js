@@ -87,7 +87,7 @@ return view.extend(Object.assign({
 
 	usedBy: function(n) {
 		var sid = n['.name'];
-		return uci.sections('xcore-panel', 'rule').filter(function(r) { return r.target == 'node:' + sid; }).map(function(r) { return r.name || r['.name']; })
+		return uci.sections('xcore-panel', 'rule').concat(uci.sections('xcore-panel', 'acl')).filter(function(r) { return r.target == 'node:' + sid; }).map(function(r) { return r.name || r['.name']; })
 			.concat(uci.sections('xcore-panel', 'balancer').filter(function(b) { return b.fallback == sid || (b.node || []).indexOf(sid) >= 0; }).map(function(b) { return b.name || b['.name']; }));
 	},
 

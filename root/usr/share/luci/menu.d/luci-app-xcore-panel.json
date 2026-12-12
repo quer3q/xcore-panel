@@ -61,6 +61,20 @@
 			"path": "xcore-panel/lookup"
 		}
 	},
+	"admin/services/xcore-panel/acl/*": {
+		"action": {
+			"type": "view",
+			"path": "xcore-panel/acl-edit"
+		}
+	},
+	"admin/services/xcore-panel/acl": {
+		"title": "ACL",
+		"order": 7,
+		"action": {
+			"type": "view",
+			"path": "xcore-panel/acl"
+		}
+	},
 	"admin/services/xcore-panel/zapret": {
 		"title": "zapret2",
 		"order": 10,
