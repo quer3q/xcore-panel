@@ -7,13 +7,13 @@
 # `sh build.sh fetch <arch> <dir>` only downloads the same files into <dir> (tests use it).
 set -eu
 
-PKG_VERSION=26.11.9
-PKG_RELEASE=2
-PKG_HASH_ARM64=64ed6858982a7f5eb85d88b811089063bd4f17561f4c8f44e0f1dc8e6f6430be
-PKG_HASH_ARM32=19c51e08a6562705fb1cb032a84fd87df21d7e27b194f035be7e754dbe3a97b3
-PKG_HASH_MIPS32=4ceb213ad7cd8c1fc9250bb886e730665cddb9dfe891291b09231a204f8ba6ef
-PKG_HASH_MIPS32LE=793dc40029283eb9ccead188b05abf0d34b64aab16ad1f6eadd204963a54837b
-PKG_HASH_X86_64=b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82
+PKG_VERSION=26.12.22
+PKG_RELEASE=1
+PKG_HASH_ARM64=8285bb6947cd549abdee391ec022860bdf1230a410b4fc57bd2ecbedbe9c4bd6
+PKG_HASH_ARM32=e3cc6a228c80c19083cb5a4499d84c060bfa27f8273af22ef88a74ca0aa3cfe6
+PKG_HASH_MIPS32=1f2791ba2e9be511a4f753f18c5ddaf38cf699954e419ed7a28c3c923e63f82c
+PKG_HASH_MIPS32LE=006762e64a6d99670d2d60b2fd5533d0fb9db5ba8044ba4e738873c42ce64429
+PKG_HASH_X86_64=70d9c5eaee8950b117c1a00ee118ae1e65d3bfd4217c7447a4b37b0cb9d7d34e
 GEO_URL=https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download
 
 # Puts xray, LICENSE, the asset name and the two .dat files, all verified, into $2 for OpenWrt arch $1.
