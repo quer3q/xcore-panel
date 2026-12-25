@@ -7,8 +7,8 @@ function eq(a, b, msg) { if (sprintf('%J', a) != sprintf('%J', b)) { warn(`FAIL 
 let r = parse(`vless://${ID}@example.com:443?type=tcp&security=reality&sni=example.com&fp=chrome&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&sid=ab&spx=%2F&flow=xtls-rprx-vision#n1`);
 eq(r.protocol, 'vless', 'proto');
 eq(r.port, 443, 'port');
-eq(r.outbound.settings.vnext[0].users[0].flow, 'xtls-rprx-vision', 'flow');
-eq(r.outbound.settings.vnext[0].users[0].encryption, 'none', 'enc');
+eq(r.outbound.settings.flow, 'xtls-rprx-vision', 'flow');
+eq(r.outbound.settings.encryption, 'none', 'enc');
 eq(r.outbound.streamSettings.realitySettings.publicKey, 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'pbk');
 eq(r.outbound.streamSettings.realitySettings.spiderX, '/', 'spx');
 
@@ -20,7 +20,7 @@ eq(r2.outbound.streamSettings.xhttpSettings.extra.xPaddingBytes, '100-200', 'ext
 eq(r2.outbound.streamSettings.tlsSettings.alpn[1], 'http/1.1', 'alpn');
 
 let r3 = parse('trojan://secret@example.com:443?type=ws&security=tls&sni=example.com&path=%2Fws&host=example.com#t');
-eq(r3.outbound.settings.servers[0].password, 'secret', 'trojan pw');
+eq(r3.outbound.settings.password, 'secret', 'trojan pw');
 eq(r3.outbound.streamSettings.wsSettings.path, '/ws', 'ws path');
 
 eq(parse('trojan://p@example.com:443#b').error != null, true, 'trojan without tls');
@@ -86,7 +86,7 @@ eq([hy.protocol, hy.fields.hop, hy.outbound.streamSettings.finalmask.udp[0].type
 eq(hy.outbound.streamSettings.tlsSettings.allowInsecure, null, 'hy2 insecure dropped');
 const wg = parse('wg://' + replace(KEY, /\+/g, '%2B') + '@example.com:51820?publickey=' + replace(KEY, /\+/g, '%2B') + '&address=10.0.0.2/32&reserved=1,2,3#wg');
 eq([wg.fields.secret_key, wg.outbound.settings.reserved, wg.outbound.settings.peers[0].endpoint], [KEY, [1, 2, 3], 'example.com:51820'], 'wg link');
-eq(parse('socks5://' + b64enc('u:p') + '@example.com:1080').outbound.settings.servers[0].users[0].pass, 'p', 'socks b64 userinfo');
+eq(parse('socks5://' + b64enc('u:p') + '@example.com:1080').outbound.settings.pass, 'p', 'socks b64 userinfo');
 eq(parse('https://u:p@example.com:443#h').fields.security, 'tls', 'https is tls');
 eq(parse(`vless://${ID}@example.com:443?security=tls&type=kcp&headerType=wechat-video&seed=s#k`).outbound.streamSettings.finalmask.udp[0].settings.header, 'wechat', 'kcp header');
 

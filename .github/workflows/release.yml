@@ -183,7 +183,7 @@ jobs:
       - name: Install on OpenWrt
         run: |
           for arch in $TEST_ARCHES; do
-            docker run --rm -e arch="$arch" -e VERSION -v "$PWD/dist:/dist:ro" "openwrt/rootfs:$arch-v$OPENWRT" sh -euc '
+            docker run --rm -e arch="$arch" -e VERSION -v "$PWD/dist:/dist:ro" -v "$PWD/tests/fixtures/gen:/gen:ro" "openwrt/rootfs:$arch-v$OPENWRT" sh -euc '
               mkdir -p /var/lock
               cp /dist/xcore-panel.pem /etc/apk/keys/
               echo "/dist/test-$(cat /etc/apk/arch).adb" > /etc/apk/repositories.d/customfeeds.list
@@ -194,6 +194,10 @@ jobs:
               /usr/share/xcore-panel/bin/xray version | grep "^Xray ${VERSION%-r*} "
               ucode -c -o /tmp/x.ucc /usr/share/rpcd/ucode/xcore-panel.uc
               [ -f /etc/init.d/xcore-panel ]
+              # the bundled core must accept a generated config with every protocol
+              s=/usr/share/xcore-panel
+              XCORE_PANEL_CONFDIR=/gen ucode -L $s/lib $s/gen.uc -o /tmp/gen
+              XRAY_LOCATION_ASSET=$s/geo $s/bin/xray run -test -c /tmp/gen/config.json
             '
           done
           sudo rm -f dist/test-*.adb

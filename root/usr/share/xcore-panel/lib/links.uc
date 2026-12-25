@@ -196,21 +196,23 @@ function outbound(f) {
 
 	let sv = { address: f.address, port: port };
 	if (p == 'vless') {
-		let u = { id: f.id, encryption: f.encryption || 'none' };
-		set(u, 'flow', f.flow);
-		ob.settings = { vnext: [{ ...sv, users: [u] }] };
+		ob.settings = { ...sv, id: f.id, encryption: f.encryption || 'none' };
+		set(ob.settings, 'flow', f.flow);
 	} else if (p == 'vmess') {
 		if (f.vmess_security && !(f.vmess_security in ['auto', 'aes-128-gcm', 'chacha20-poly1305', 'none', 'zero'])) return { error: 'bad vmess security' };
-		ob.settings = { vnext: [{ ...sv, users: [{ id: f.id, security: f.vmess_security || 'auto' }] }] };
-	} else if (p == 'trojan') ob.settings = { servers: [{ ...sv, password: f.password }] };
+		ob.settings = { ...sv, id: f.id, security: f.vmess_security || 'auto' };
+	} else if (p == 'trojan') ob.settings = { ...sv, password: f.password };
 	else if (p == 'shadowsocks') {
 		sv.method = f.method;
 		sv.password = f.password;
 		if (f.uot == '1') sv.uot = true;
-		ob.settings = { servers: [sv] };
+		ob.settings = sv;
 	} else if (p == 'socks' || p == 'http') {
-		if (f.user) sv.users = [{ user: f.user, pass: f.password ?? '' }];
-		ob.settings = { servers: [sv] };
+		if (f.user) {
+			sv.user = f.user;
+			sv.pass = f.password ?? '';
+		}
+		ob.settings = sv;
 	} else if (p == 'hysteria') ob.settings = { version: 2, ...sv };
 	else if (p == 'masque') {
 		ob.settings = { ...sv };
